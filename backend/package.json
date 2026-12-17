@@ -28,8 +28,4 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
-  "scripts": {
-  "lint": "npx oxlint ."
-  }
-
 }
