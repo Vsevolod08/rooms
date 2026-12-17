@@ -10,16 +10,32 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "axios": "^1.22.0",
+    "clsx": "^2.1.1",
+    "msw": "^3.0.11",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
-    "@vitejs/plugin-react": "^6.1.0",
-    "oxlint": "^1.79.0",
-    "typescript": "~6.0.2",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.0.2",
     "vite": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20.19 <21 || >=22.12"
+  },
+  "packageManager": "npm@12.0.2",
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }

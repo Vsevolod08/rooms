@@ -9,18 +9,16 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox'
 import { ValidationProblem, ProblemDetails, User, Health } from './types.js'
 import prismaPlugin from './plugins/prisma.js'
 
-
-/*
- * Временное in-memory хранилище. На следующей лабе оно уедет в Postgres + Prisma,
- * а пока этого достаточно, чтобы научиться писать маршруты и схемы.
- */
-
 export async function buildApp() {
   const app = Fastify({
     logger: true,
     trustProxy: true,
     schemaErrorFormatter(errors, dataVar) {
-      const msg = errors.map((e) => e.message).filter(Boolean).join('; ') || 'Validation failed'
+      const msg =
+        errors
+          .map((e) => e.message)
+          .filter(Boolean)
+          .join('; ') || 'Validation failed'
       return new ValidationProblem(msg, errors, dataVar)
     },
   }).withTypeProvider<TypeBoxTypeProvider>()
@@ -28,10 +26,10 @@ export async function buildApp() {
   // Инфраструктурные плагины
 
   await app.register(helmet)
-  await app.register(prismaPlugin)
-  // Для dev открываем localhost фронтенда, чтобы CORS-запросы из браузера проходили.
+
+  // Для dev открываем localhost фронтенда, для prod — домен GitHub Pages.
   await app.register(cors, {
-    origin: [/^http:\/\/localhost:\d+$/],
+    origin: ['https://vsevolod08.github.io', /^http:\/\/localhost:\d+$/],
     credentials: false,
   })
 
@@ -73,6 +71,9 @@ export async function buildApp() {
     },
   })
 
+  // Плагин Prisma создаёт один клиент на всё приложение и закрывает его на shutdown.
+  await app.register(prismaPlugin)
+
   // Глобальные обработчики ошибок
 
   app.setErrorHandler<FastifyError | ValidationProblem>((err, req, reply) => {
@@ -103,7 +104,9 @@ export async function buildApp() {
 
   // Маршруты API
 
-app.get('/api/users', {
+  app.get(
+    '/api/users',
+    {
       schema: {
         operationId: 'listUsers',
         tags: ['Users'],
@@ -124,39 +127,45 @@ app.get('/api/users', {
         },
       },
     },
-  async () => app.prisma.user.findMany({ select: { id: true, email: true } })
-)
+    async () => app.prisma.user.findMany({ select: { id: true, email: true } }),
+  )
 
-app.get(
-  '/api/health',
-  {
-    schema: {
-      operationId: 'health',
-      tags: ['System'],
-      summary: 'Health/Readiness',
-      description: 'Проверяет, что процесс жив и база данных отвечает.',
-      response: {
-        200: { description: 'Ready', content: { 'application/json': { schema: Health } } },
-        503: { description: 'Temporarily unavailable', content: { 'application/problem+json': { schema: ProblemDetails } } },
+  app.get(
+    '/api/health',
+    {
+      schema: {
+        operationId: 'health',
+        tags: ['System'],
+        summary: 'Health/Readiness',
+        description: 'Проверяет, что процесс жив и база данных отвечает.',
+        response: {
+          200: {
+            description: 'Ready',
+            content: { 'application/json': { schema: Health } },
+          },
+          503: {
+            description: 'Temporarily unavailable',
+            content: { 'application/problem+json': { schema: ProblemDetails } },
+          },
+        },
       },
     },
-  },
-  async (_req, reply) => {
-    try {
-      await app.prisma.$queryRaw`SELECT 1`
-      return { ok: true } as Health
-    } catch {
-      // Возвращаем 503, чтобы балансировщик мог вывести инстанс из ротации.
-      reply.code(503).type('application/problem+json').send({
-        type: 'https://example.com/problems/dependency-unavailable',
-        title: 'Service Unavailable',
-        status: 503,
-        detail: 'Database ping failed',
-        instance: '/api/health',
-      } satisfies ProblemDetails)
-    }
-  }
-)
+    async (_req, reply) => {
+      try {
+        await app.prisma.$queryRaw`SELECT 1`
+        return { ok: true } as Health
+      } catch {
+        // Возвращаем 503, чтобы балансировщик мог вывести инстанс из ротации.
+        reply.code(503).type('application/problem+json').send({
+          type: 'https://example.com/problems/dependency-unavailable',
+          title: 'Service Unavailable',
+          status: 503,
+          detail: 'Database ping failed',
+          instance: '/api/health',
+        } satisfies ProblemDetails)
+      }
+    },
+  )
 
   // hide скрывает сам маршрут из генерируемой спецификации.
   app.get(
@@ -164,7 +173,7 @@ app.get(
     { schema: { hide: true } },
     async (_req, reply) => {
       reply.type('application/json').send(app.swagger())
-    }
+    },
   )
 
   return app
