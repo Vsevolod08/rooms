@@ -22,13 +22,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Create .env
-        # тестовые значения для одноразовой базы в CI, настоящих секретов здесь нет
-        run: printf 'POSTGRES_DB=app\nPOSTGRES_USER=app\nPOSTGRES_PASSWORD=app\n' > .env
-
-      - name: Start stack
-        run: docker compose -f compose.base.yaml -f compose.dev.yaml --env-file .env up -d --build
-
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -43,6 +36,13 @@ jobs:
       - name: Install Playwright browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
+
+      - name: Create .env
+        # тестовые значения для одноразовой базы в CI, настоящих секретов здесь нет
+        run: printf 'POSTGRES_DB=app\nPOSTGRES_USER=app\nPOSTGRES_PASSWORD=app\n' > .env
+
+      - name: Start stack
+        run: docker compose -f compose.base.yaml -f compose.dev.yaml --env-file .env up -d --build
 
       - name: Wait for API
         run: |
