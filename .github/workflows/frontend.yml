@@ -45,6 +45,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit tests
+        run: npm test
+
       - name: Build
         run: npm run build -- --base=/rooms/
 
@@ -53,9 +56,45 @@ jobs:
         with:
           path: frontend/dist   # upload-pages-artifact ждёт уже собранную статику
 
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        # отчёт нужен как раз тогда, когда тесты упали, поэтому не завязываемся на success()
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
   deploy:
-    needs: build
-    # PR проверяем сборкой, но не деплоим
+    needs: [build, e2e]
+    # PR проверяем сборкой и тестами, но не деплоим
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:

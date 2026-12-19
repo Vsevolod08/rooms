@@ -9,9 +9,13 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox'
 import { ValidationProblem, ProblemDetails, User, Health } from './types.js'
 import prismaPlugin from './plugins/prisma.js'
 
-export async function buildApp() {
+export interface BuildAppOptions {
+  logger?: boolean
+}
+
+export async function buildApp({ logger = true }: BuildAppOptions = {}) {
   const app = Fastify({
-    logger: true,
+    logger,
     trustProxy: true,
     schemaErrorFormatter(errors, dataVar) {
       const msg =

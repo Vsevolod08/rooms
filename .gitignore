@@ -25,6 +25,11 @@ backend/src/generated/prisma/
 coverage/
 .nyc_output/
 
+# Отчёты и артефакты Playwright
+playwright-report/
+test-results/
+blob-report/
+
 # Файлы окружения (секреты, локальные настройки)
 .env
 **/.env

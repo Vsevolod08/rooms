@@ -1,0 +1,70 @@
+name: Stack E2E
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - 'nginx/**'
+      - 'compose.*.yaml'
+      - '.github/workflows/stack-e2e.yml'
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch: {}
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Create .env
+        # тестовые значения для одноразовой базы в CI, настоящих секретов здесь нет
+        run: printf 'POSTGRES_DB=app\nPOSTGRES_USER=app\nPOSTGRES_PASSWORD=app\n' > .env
+
+      - name: Start stack
+        run: docker compose -f compose.base.yaml -f compose.dev.yaml --env-file .env up -d --build
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for API
+        run: |
+          for _ in $(seq 1 60); do
+            curl -fsS http://localhost/api/health && exit 0
+            sleep 2
+          done
+          echo "API не поднялся за 2 минуты"
+          exit 1
+
+      - name: Stack E2E tests
+        working-directory: frontend
+        run: npm run test:e2e:stack
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f compose.base.yaml -f compose.dev.yaml --env-file .env logs
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-stack
+          path: frontend/playwright-report/
+          retention-days: 7
