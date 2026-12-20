@@ -11,11 +11,13 @@ export function Header({
   activeNavId,
   onNavigate,
   onBellClick,
+  onProfileClick,
 }: {
   navItems?: NavItem[]
   activeNavId: string
   onNavigate: (id: string) => void
   onBellClick?: () => void
+  onProfileClick?: () => void
 }) {
   const { user } = useAuth()
 
@@ -61,7 +63,13 @@ export function Header({
             <NotificationsNoneOutlined />
           </button>
 
-          <div className={s.avatar} title={user?.name || 'Гость'}>
+          <button
+            type="button"
+            className={s.avatar}
+            onClick={onProfileClick}
+            aria-label="Профиль"
+            title={user?.name || 'Гость'}
+          >
             {user?.avatarUrl ? (
               <img
                 src={user.avatarUrl}
@@ -73,7 +81,7 @@ export function Header({
             ) : (
               <span>{getInitials(user?.name)}</span>
             )}
-          </div>
+          </button>
         </div>
       </div>
     </header>

@@ -12,6 +12,16 @@ test('список пользователей приходит из Postgres', a
 
   expect(res.status()).toBe(200)
   expect(Array.isArray(await res.json())).toBe(true)
+
+  const bookings = await request.get('/api/bookings')
+  expect(bookings.status()).toBe(200)
+  expect((await bookings.json()).items.length).toBeGreaterThan(0)
+
+  const settings = await request.get('/api/settings')
+  expect(settings.status()).toBe(200)
+  expect((await settings.json()).items).toEqual(expect.arrayContaining([
+    expect.objectContaining({ key: 'app.title' }),
+  ]))
 })
 
 test('неизвестный маршрут API отвечает Problem Details', async ({ request }) => {
@@ -35,4 +45,12 @@ test('фронтенд открывается через NGINX', async ({ page }
   await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toBeVisible()
   // таблица должна прийти из реального API, а не из моков
   await expect(page.getByText('Конференц-зал')).toBeVisible()
+
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' })
+  await nav.getByRole('button', { name: 'Управление бронированием' }).click()
+  await expect(page.getByText('Планирование квартала')).toBeVisible()
+
+  await nav.getByRole('button', { name: 'Настройки' }).click()
+  await expect(page.getByText('Настройки приложения')).toBeVisible()
+  await expect(page.getByLabel('Название приложения')).toHaveValue('Room Booking')
 })

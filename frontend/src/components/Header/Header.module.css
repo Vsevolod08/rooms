@@ -99,6 +99,8 @@
   place-items: center;
   color: #334155;
   font-weight: 700;
+  border: none;
+  cursor: pointer;
 }
 .userNm {
   font-size: 14px;

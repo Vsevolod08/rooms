@@ -89,3 +89,87 @@ export const RoomQuery = T.Object({
   page: T.Optional(T.Integer({ minimum: 1 })),
 });
 export type RoomQuery = Static<typeof RoomQuery>;
+
+export const BookingStatus = T.Union([
+  T.Literal("confirmed"),
+  T.Literal("cancelled"),
+  T.Literal("completed"),
+]);
+export type BookingStatus = Static<typeof BookingStatus>;
+
+export const Booking = T.Object({
+  id: T.String(),
+  roomId: T.String(),
+  roomCode: T.String(),
+  roomName: T.String(),
+  title: T.String(),
+  organizer: T.String(),
+  startAt: T.String({ description: "ISO 8601" }),
+  endAt: T.String({ description: "ISO 8601" }),
+  status: BookingStatus,
+});
+export type Booking = Static<typeof Booking>;
+
+export const BookingBody = T.Object({
+  roomId: T.String({ minLength: 1 }),
+  title: T.String({ minLength: 1, maxLength: 120 }),
+  organizer: T.String({ minLength: 1, maxLength: 120 }),
+  startAt: T.String({ minLength: 1 }),
+  endAt: T.String({ minLength: 1 }),
+  status: T.Optional(BookingStatus),
+});
+export type BookingBody = Static<typeof BookingBody>;
+
+export const BookingParams = T.Object({
+  id: T.String({ minLength: 1 }),
+});
+export type BookingParams = Static<typeof BookingParams>;
+
+export const BookingQuery = T.Object({
+  roomId: T.Optional(T.String({ minLength: 1 })),
+  status: T.Optional(BookingStatus),
+  from: T.Optional(T.String({ minLength: 1 })),
+  to: T.Optional(T.String({ minLength: 1 })),
+});
+export type BookingQuery = Static<typeof BookingQuery>;
+
+export const BookingListResponse = T.Object({
+  items: T.Array(Booking),
+  total: T.Integer({ minimum: 0 }),
+});
+export type BookingListResponse = Static<typeof BookingListResponse>;
+
+export const Setting = T.Object({
+  key: T.String(),
+  value: T.String(),
+});
+export type Setting = Static<typeof Setting>;
+
+export const SettingListResponse = T.Object({
+  items: T.Array(Setting),
+});
+export type SettingListResponse = Static<typeof SettingListResponse>;
+
+export const SettingParams = T.Object({
+  key: T.String({ minLength: 1 }),
+});
+export type SettingParams = Static<typeof SettingParams>;
+
+export const SettingBody = T.Object({
+  value: T.String({ maxLength: 2000 }),
+});
+export type SettingBody = Static<typeof SettingBody>;
+
+export const Profile = T.Object({
+  name: T.String(),
+  email: T.String(),
+  avatarUrl: T.String(),
+});
+export type Profile = Static<typeof Profile>;
+
+export const ProfileBody = T.Object({
+  name: T.String({ minLength: 1, maxLength: 120 }),
+  email: T.String({ minLength: 1, maxLength: 120 }),
+  avatarUrl: T.String({ maxLength: 2000 }),
+});
+export type ProfileBody = Static<typeof ProfileBody>;

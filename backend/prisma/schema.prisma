@@ -30,4 +30,33 @@ model Room {
   status    RoomStatus @default(available)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+  bookings  Booking[]
+}
+
+enum BookingStatus {
+  confirmed
+  cancelled
+  completed
+}
+
+model Booking {
+  id        String        @id @default(cuid())
+  roomId    String
+  room      Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  title     String
+  organizer String
+  startAt   DateTime
+  endAt     DateTime
+  status    BookingStatus @default(confirmed)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([roomId])
+  @@index([startAt])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

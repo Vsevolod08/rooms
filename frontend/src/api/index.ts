@@ -1,2 +1,5 @@
 export * from './http'
 export * from './roomsApi'
+export * from './bookingsApi'
+export * from './settingsApi'
+export * from './profileApi'

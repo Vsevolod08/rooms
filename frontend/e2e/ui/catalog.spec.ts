@@ -9,8 +9,44 @@ const rooms = {
   total: 2,
 }
 
+const bookings = {
+  items: [
+    {
+      id: 'booking-1',
+      roomId: '1',
+      roomCode: '301',
+      roomName: 'Переговорная',
+      title: 'Планирование квартала',
+      organizer: 'Мария Петрова',
+      startAt: '2099-12-21T10:00:00.000Z',
+      endAt: '2099-12-21T11:00:00.000Z',
+      status: 'confirmed',
+    },
+  ],
+  total: 1,
+}
+
+const settings = {
+  items: [
+    { key: 'app.title', value: 'Room Booking' },
+    { key: 'booking.workdayStart', value: '09:00' },
+    { key: 'booking.workdayEnd', value: '18:00' },
+    { key: 'booking.maxDurationHours', value: '8' },
+    { key: 'notifications.email', value: 'admin@example.com' },
+  ],
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/rooms**', (route) => route.fulfill({ json: rooms }))
+  await page.route('**/api/bookings**', (route) => route.fulfill({ json: bookings }))
+  await page.route('**/api/settings**', (route) => route.fulfill({ json: settings }))
+  await page.route('**/api/profile**', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({ json: route.request().postDataJSON() })
+    } else {
+      await route.fulfill({ json: { name: 'Администратор', email: 'admin@example.com', avatarUrl: '' } })
+    }
+  })
 })
 
 test('показывает аудитории, которые вернул API', async ({ page }) => {
@@ -32,23 +68,40 @@ test('сообщает об ошибке, если API ответил 500', asyn
   await expect(page.getByText(/Не удалось загрузить данные/)).toBeVisible()
 })
 
-test('переключает активную вкладку', async ({ page }) => {
+test('переключает вкладки и показывает данные бэкенда', async ({ page }) => {
   await page.goto('/')
 
   const nav = page.getByRole('navigation', { name: 'Основная навигация' })
-  const settings = nav.getByRole('button', { name: 'Настройки' })
-  await settings.click()
+  const settingsTab = nav.getByRole('button', { name: 'Настройки' })
+  await settingsTab.click()
 
-  await expect(settings).toHaveAttribute('aria-current', 'page')
+  await expect(settingsTab).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('button', { name: 'Каталог аудиторий' })).not.toHaveAttribute('aria-current')
+  await expect(page.getByText('Настройки приложения')).toBeVisible()
+  await expect(page.getByLabel('Название приложения')).toHaveValue('Room Booking')
+
+  const bookingsTab = nav.getByRole('button', { name: 'Управление бронированием' })
+  await bookingsTab.click()
+
+  await expect(page.getByText('Бронирования', { exact: true })).toBeVisible()
+  await expect(page.getByText('Планирование квартала')).toBeVisible()
+  await expect(page.getByText('Переговорная').first()).toBeVisible()
 })
 
-test('показывает инициалы пользователя из localStorage', async ({ page }) => {
+test('редактирует профиль через кнопку аватара', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('rb:user', JSON.stringify({ name: 'Мария Петрова' }))
   })
 
   await page.goto('/')
-
   await expect(page.getByTitle('Мария Петрова')).toHaveText('МП')
+
+  await page.getByRole('button', { name: 'Профиль' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Профиль пользователя')).toBeVisible()
+  await dialog.getByLabel('Имя').fill('Анна Смирнова')
+  await dialog.getByRole('button', { name: 'Сохранить' }).click()
+
+  await expect(page.getByTitle('Анна Смирнова')).toHaveText('АС')
 })
