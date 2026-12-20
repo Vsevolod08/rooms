@@ -1,55 +1,91 @@
-import type { FastifyError, FastifySchemaValidationError } from 'fastify'
-import type { SchemaErrorDataVar } from 'fastify/types/schema.js'
-import { Type as T, type Static } from '@sinclair/typebox'
+import type { FastifyError, FastifySchemaValidationError } from "fastify";
+import type { SchemaErrorDataVar } from "fastify/types/schema.js";
+import { Type as T, type Static } from "@sinclair/typebox";
 
-// Схемы вынесены отдельно — одни и те же объекты питают и валидацию, и генерацию OpenAPI.
+// Типы ошибок ответов — общие для OpenAPI и для валидации ответов.
 
-/**
- * Обёртка над стандартной ошибкой Fastify для случаев, когда схема запроса не проходит валидацию.
- * Мы расширяем Error, чтобы получить сообщение и stack trace, и одновременно реализуем FastifyError,
- * чтобы Fastify понимал код ошибки и корректно возвращал ответ клиенту.
- */
 export class ValidationProblem extends Error implements FastifyError {
-  public readonly name = 'ValidationError'
-  public readonly code = 'FST_ERR_VALIDATION'
-  public readonly statusCode = 400
-  public readonly validation: FastifySchemaValidationError[]
-  public readonly validationContext: SchemaErrorDataVar
+  public readonly name = "ValidationError";
+  public readonly code = "FST_ERR_VALIDATION";
+  public readonly statusCode = 400;
+  public readonly validation: FastifySchemaValidationError[];
+  public readonly validationContext: SchemaErrorDataVar;
 
   constructor(
     message: string,
     errs: FastifySchemaValidationError[],
     ctx: SchemaErrorDataVar,
-    options?: ErrorOptions
+    options?: ErrorOptions,
   ) {
-    super(message, options)
-    this.validation = errs
-    this.validationContext = ctx
+    super(message, options);
+    this.validation = errs;
+    this.validationContext = ctx;
   }
 }
 
-// Схема ответа RFC 9457 (Problem Details) — единый JSON-формат для сообщений об ошибках.
 export const ProblemDetails = T.Object(
   {
-    type: T.String({ description: 'URI с подробным описанием ошибки (по умолчанию about:blank)' }),
-    title: T.String({ description: 'Короткое человекочитаемое резюме проблемы' }),
-    status: T.Integer({ minimum: 100, maximum: 599, description: 'HTTP-статус, с которым был отправлен ответ' }),
-    detail: T.Optional(T.String({ description: 'Дополнительные сведения о том, что пошло не так' })),
-    instance: T.Optional(T.String({ description: 'URI запроса, в котором возникла проблема' })),
-    errorsText: T.Optional(T.String({ description: 'Сводное описание всех ошибок, собранных валидацией Fastify' })),
+    type: T.String({ description: "URI типа проблемы (по умолчанию about:blank)" }),
+    title: T.String({ description: "Короткое человекочитаемое название проблемы" }),
+    status: T.Integer({ minimum: 100, maximum: 599, description: "HTTP-статус" }),
+    detail: T.Optional(T.String({ description: "Подробности конкретного случая" })),
+    instance: T.Optional(T.String({ description: "URI запроса, где произошла ошибка" })),
+    errorsText: T.Optional(T.String({ description: "Текст ошибок валидации Fastify" })),
   },
-  { additionalProperties: true }
-)
-export type ProblemDetails = Static<typeof ProblemDetails>
+  { additionalProperties: true },
+);
+export type ProblemDetails = Static<typeof ProblemDetails>;
 
-// Схема и тип пользователя, которые используются и в валидаторах, и в ответах API.
 export const User = T.Object({
-  id: T.String({ description: 'Уникальный идентификатор пользователя' }),
-  email: T.String({ format: 'email', description: 'Адрес электронной почты' }),
-})
-export type User = Static<typeof User>
+  id: T.String({ description: "Уникальный идентификатор пользователя" }),
+  email: T.String({ format: "email", description: "Email пользователя" }),
+});
+export type User = Static<typeof User>;
 
 export const Health = T.Object({
-  ok: T.Boolean({ description: 'Флаг готовности сервиса' }),
-})
-export type Health = Static<typeof Health>
+  ok: T.Boolean({ description: "Состояние сервиса" }),
+});
+export type Health = Static<typeof Health>;
+
+export const RoomStatus = T.Union([
+  T.Literal("available"),
+  T.Literal("booked"),
+  T.Literal("maintenance"),
+]);
+export type RoomStatus = Static<typeof RoomStatus>;
+
+export const Room = T.Object({
+  id: T.String(),
+  code: T.String(),
+  name: T.String(),
+  capacity: T.Integer({ minimum: 1 }),
+  equipment: T.Array(T.String()),
+  status: RoomStatus,
+});
+export type Room = Static<typeof Room>;
+
+export const RoomListResponse = T.Object({
+  items: T.Array(Room),
+  page: T.Integer({ minimum: 1 }),
+  total: T.Integer({ minimum: 0 }),
+});
+export type RoomListResponse = Static<typeof RoomListResponse>;
+
+export const RoomBody = T.Object({
+  code: T.String({ minLength: 1, maxLength: 32 }),
+  name: T.String({ minLength: 1, maxLength: 120 }),
+  capacity: T.Integer({ minimum: 1, maximum: 1000 }),
+  equipment: T.Array(T.String({ minLength: 1, maxLength: 40 }), { default: [] }),
+  status: T.Optional(RoomStatus),
+});
+export type RoomBody = Static<typeof RoomBody>;
+
+export const RoomParams = T.Object({
+  id: T.String({ minLength: 1 }),
+});
+export type RoomParams = Static<typeof RoomParams>;
+
+export const RoomQuery = T.Object({
+  page: T.Optional(T.Integer({ minimum: 1 })),
+});
+export type RoomQuery = Static<typeof RoomQuery>;

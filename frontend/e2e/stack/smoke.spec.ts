@@ -33,4 +33,6 @@ test('фронтенд открывается через NGINX', async ({ page }
 
   await expect(page.getByText('Room Booking')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toBeVisible()
+  // таблица должна прийти из реального API, а не из моков
+  await expect(page.getByText('Конференц-зал')).toBeVisible()
 })

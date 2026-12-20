@@ -14,3 +14,20 @@ model User {
   name      String?
   createdAt DateTime @default(now())
 }
+
+enum RoomStatus {
+  available
+  booked
+  maintenance
+}
+
+model Room {
+  id        String     @id @default(cuid())
+  code      String     @unique
+  name      String
+  capacity  Int
+  equipment String[]
+  status    RoomStatus @default(available)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
