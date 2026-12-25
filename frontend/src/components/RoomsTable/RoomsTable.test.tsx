@@ -32,7 +32,7 @@ describe('RoomsTable', () => {
 
     render(<RoomsTable />)
 
-    expect(await screen.findByText(/Не удалось загрузить данные/)).toBeInTheDocument()
+    expect(await screen.findByText(/Сервис временно недоступен/)).toBeInTheDocument()
     expect(consoleError).toHaveBeenCalled()
     consoleError.mockRestore()
   })

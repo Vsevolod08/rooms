@@ -156,7 +156,7 @@ export const SettingParams = T.Object({
 export type SettingParams = Static<typeof SettingParams>;
 
 export const SettingBody = T.Object({
-  value: T.String({ maxLength: 2000 }),
+  value: T.String({ minLength: 1, maxLength: 2000 }),
 });
 export type SettingBody = Static<typeof SettingBody>;
 
@@ -169,7 +169,7 @@ export type Profile = Static<typeof Profile>;
 
 export const ProfileBody = T.Object({
   name: T.String({ minLength: 1, maxLength: 120 }),
-  email: T.String({ minLength: 1, maxLength: 120 }),
+  email: T.String({ minLength: 1, maxLength: 120, format: "email" }),
   avatarUrl: T.String({ maxLength: 2000 }),
 });
 export type ProfileBody = Static<typeof ProfileBody>;

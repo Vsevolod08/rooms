@@ -32,11 +32,12 @@ import {
   createRoom,
   deleteRoom,
   fetchRooms,
+  getReadableErrorMessage,
   updateRoom,
   type RoomDto,
   type RoomInputDto,
   type RoomStatus,
-} from "@/api/roomsApi";
+} from "@/api";
 
 const STATUS_LABEL: Record<RoomStatus, string> = {
   available: "Доступна",
@@ -90,7 +91,7 @@ export function RoomsTable() {
       const data = await fetchRooms(1);
       setItems(data.items);
     } catch (e) {
-      setError((e as Error).message || "Ошибка загрузки");
+      setError(getReadableErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -131,20 +132,43 @@ export function RoomsTable() {
   }
 
   async function submit() {
-    setSaving(true);
     setActionError(null);
+
+    if (mode === "create" || mode === "edit") {
+      if (!form.code.trim()) {
+        setActionError("Укажите номер аудитории.");
+        return;
+      }
+      if (!form.name.trim()) {
+        setActionError("Укажите название аудитории.");
+        return;
+      }
+      if (!Number.isFinite(form.capacity) || form.capacity < 1) {
+        setActionError("Вместимость должна быть числом не меньше 1.");
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
+      const payload: RoomInputDto = {
+        ...form,
+        code: form.code.trim(),
+        name: form.name.trim(),
+        capacity: Math.trunc(form.capacity),
+        equipment: form.equipment.map((item) => item.trim()).filter(Boolean),
+      };
       if (mode === "create") {
-        await createRoom(form);
+        await createRoom(payload);
       } else if (mode === "edit" && selected) {
-        await updateRoom(selected.id, form);
+        await updateRoom(selected.id, payload);
       } else if (mode === "delete" && selected) {
         await deleteRoom(selected.id);
       }
       close();
       await load();
     } catch (e) {
-      setActionError((e as Error).message || "Не удалось выполнить действие");
+      setActionError(getReadableErrorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -241,34 +265,50 @@ export function RoomsTable() {
           {mode === "create" ? "Новая аудитория" : mode === "edit" ? "Редактирование аудитории" : "Карточка аудитории"}
         </DialogTitle>
         <DialogContent sx={{ pt: "8px !important", display: "grid", gap: 2 }}>
-          {actionError && <Alert severity="error">{actionError}</Alert>}
+          {actionError && <Alert severity="warning">{actionError}</Alert>}
           <TextField
             label="Номер"
             value={form.code}
-            onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, code: e.target.value }));
+              setActionError(null);
+            }}
             disabled={readOnly}
+            required
             fullWidth
           />
           <TextField
             label="Название"
             value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, name: e.target.value }));
+              setActionError(null);
+            }}
             disabled={readOnly}
+            required
             fullWidth
           />
           <TextField
             label="Вместимость"
             type="number"
             value={form.capacity}
-            onChange={(e) => setForm((f) => ({ ...f, capacity: Number(e.target.value) }))}
+            onChange={(e) => {
+              const value = e.target.value;
+              setForm((f) => ({ ...f, capacity: value === "" ? 0 : Number(value) }));
+              setActionError(null);
+            }}
             disabled={readOnly}
+            required
             fullWidth
-            slotProps={{ htmlInput: { min: 1 } }}
+            slotProps={{ htmlInput: { min: 1, step: 1 } }}
           />
           <TextField
             label="Оборудование (через запятую)"
             value={form.equipment.join(", ")}
-            onChange={(e) => setForm((f) => ({ ...f, equipment: normalizeEquipment(e.target.value) }))}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, equipment: normalizeEquipment(e.target.value) }));
+              setActionError(null);
+            }}
             disabled={readOnly}
             fullWidth
             helperText="Например: projector, wifi, board"
@@ -277,7 +317,10 @@ export function RoomsTable() {
             label="Статус"
             select
             value={form.status}
-            onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as RoomStatus }))}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, status: e.target.value as RoomStatus }));
+              setActionError(null);
+            }}
             disabled={readOnly}
             fullWidth
           >
@@ -299,7 +342,7 @@ export function RoomsTable() {
       <Dialog open={mode === "delete"} onClose={close} fullWidth maxWidth="xs">
         <DialogTitle>Удалить аудиторию?</DialogTitle>
         <DialogContent>
-          {actionError && <Alert severity="error" sx={{ mb: 2 }}>{actionError}</Alert>}
+          {actionError && <Alert severity="warning" sx={{ mb: 2 }}>{actionError}</Alert>}
           <Typography>
             Аудитория «{selected?.name ?? ""}» будет удалена.
           </Typography>

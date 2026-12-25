@@ -9,7 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { fetchSettings, updateSetting, type SettingDto } from "@/api";
+import { fetchSettings, getReadableErrorMessage, updateSetting, type SettingDto } from "@/api";
 
 interface SettingsForm {
   "app.title": string;
@@ -51,7 +51,7 @@ export function SettingsPanel() {
         const items = await fetchSettings();
         if (active) setForm(toForm(items));
       } catch (e) {
-        if (active) setError((e as Error).message || "Ошибка загрузки");
+        if (active) setError(getReadableErrorMessage(e));
       } finally {
         if (active) setLoading(false);
       }
@@ -68,16 +68,52 @@ export function SettingsPanel() {
   }
 
   async function save() {
-    setSaving(true);
     setError(null);
     setSaved(false);
+
+    const title = form["app.title"].trim();
+    const start = form["booking.workdayStart"];
+    const end = form["booking.workdayEnd"];
+    const duration = Number(form["booking.maxDurationHours"]);
+    const email = form["notifications.email"].trim();
+
+    if (!title) {
+      setError("Укажите название приложения.");
+      return;
+    }
+    if (!start || !end) {
+      setError("Укажите начало и окончание рабочего дня.");
+      return;
+    }
+    if (start >= end) {
+      setError("Окончание рабочего дня должно быть позже начала.");
+      return;
+    }
+    if (!Number.isInteger(duration) || duration < 1 || duration > 24) {
+      setError("Максимальная длительность должна быть целым числом от 1 до 24.");
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Укажите корректный email для уведомлений.");
+      return;
+    }
+
+    setSaving(true);
     try {
-      for (const [key, value] of Object.entries(form)) {
+      const payload: SettingsForm = {
+        "app.title": title,
+        "booking.workdayStart": start,
+        "booking.workdayEnd": end,
+        "booking.maxDurationHours": String(duration),
+        "notifications.email": email,
+      };
+      for (const [key, value] of Object.entries(payload)) {
         await updateSetting(key, value);
       }
+      setForm(payload);
       setSaved(true);
     } catch (e) {
-      setError((e as Error).message || "Не удалось сохранить настройки");
+      setError(getReadableErrorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -97,8 +133,8 @@ export function SettingsPanel() {
         Настройки приложения
       </Typography>
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          Не удалось загрузить данные: {error}
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {error}
         </Alert>
       )}
       {saved && (

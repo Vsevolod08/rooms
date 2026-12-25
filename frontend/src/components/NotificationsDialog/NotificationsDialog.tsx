@@ -11,7 +11,7 @@ import {
   ListItemText,
   Typography,
 } from "@mui/material";
-import { fetchBookings, type BookingDto } from "@/api";
+import { fetchBookings, getReadableErrorMessage, type BookingDto } from "@/api";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("ru-RU", {
@@ -49,7 +49,7 @@ export function NotificationsDialog({
           .slice(0, 5);
         if (active) setItems(upcoming);
       } catch (e) {
-        if (active) setError((e as Error).message || "Ошибка загрузки уведомлений");
+        if (active) setError(getReadableErrorMessage(e));
       } finally {
         if (active) setLoading(false);
       }

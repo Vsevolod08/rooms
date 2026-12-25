@@ -9,7 +9,7 @@ import {
   Stack,
   TextField,
 } from "@mui/material";
-import { fetchProfile, updateProfile, type ProfileDto } from "@/api";
+import { fetchProfile, getReadableErrorMessage, updateProfile, type ProfileDto } from "@/api";
 import { useAuth } from "@/context/auth";
 
 const EMPTY_PROFILE: ProfileDto = { name: "", email: "", avatarUrl: "" };
@@ -37,7 +37,7 @@ export function ProfileDialog({
         const profile = await fetchProfile();
         if (active) setForm(profile);
       } catch (e) {
-        if (active) setError((e as Error).message || "Ошибка загрузки профиля");
+        if (active) setError(getReadableErrorMessage(e));
       } finally {
         if (active) setLoading(false);
       }
@@ -49,14 +49,39 @@ export function ProfileDialog({
   }, [open]);
 
   async function save() {
-    setSaving(true);
     setError(null);
+
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const avatarUrl = form.avatarUrl.trim();
+
+    if (!name) {
+      setError("Укажите имя.");
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Укажите корректный email.");
+      return;
+    }
+    if (avatarUrl) {
+      try {
+        const url = new URL(avatarUrl);
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new Error("invalid protocol");
+        }
+      } catch {
+        setError("Укажите корректный URL аватара (http/https) или оставьте поле пустым.");
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
-      const profile = await updateProfile(form);
+      const profile = await updateProfile({ name, email, avatarUrl });
       await signIn({ name: profile.name, avatarUrl: profile.avatarUrl });
       onClose();
     } catch (e) {
-      setError((e as Error).message || "Не удалось сохранить профиль");
+      setError(getReadableErrorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -67,7 +92,7 @@ export function ProfileDialog({
       <DialogTitle>Профиль пользователя</DialogTitle>
       <DialogContent>
         {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
+          <Alert severity="warning" sx={{ mb: 2 }}>
             {error}
           </Alert>
         )}

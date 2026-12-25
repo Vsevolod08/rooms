@@ -36,6 +36,7 @@ import {
   deleteBooking,
   fetchBookings,
   fetchRooms,
+  getReadableErrorMessage,
   updateBooking,
   type BookingDto,
   type BookingInputDto,
@@ -111,7 +112,7 @@ export function BookingsTable() {
       setItems(data.items);
       setRooms(roomData.items);
     } catch (e) {
-      setError((e as Error).message || "Ошибка загрузки");
+      setError(getReadableErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -161,11 +162,44 @@ export function BookingsTable() {
   }
 
   async function submit() {
-    setSaving(true);
     setActionError(null);
+
+    if (mode === "create" || mode === "edit") {
+      if (!form.title.trim()) {
+        setActionError("Укажите название мероприятия.");
+        return;
+      }
+      if (!form.organizer.trim()) {
+        setActionError("Укажите организатора.");
+        return;
+      }
+      if (!form.roomId) {
+        setActionError("Выберите аудиторию.");
+        return;
+      }
+      if (!form.startAt || !form.endAt) {
+        setActionError("Укажите время начала и окончания бронирования.");
+        return;
+      }
+
+      const start = new Date(form.startAt);
+      const end = new Date(form.endAt);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        setActionError("Укажите корректные дату и время.");
+        return;
+      }
+      if (end <= start) {
+        setActionError("Время окончания должно быть позже времени начала.");
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
       const payload: BookingInputDto = {
         ...form,
+        title: form.title.trim(),
+        organizer: form.organizer.trim(),
         startAt: form.startAt ? toIso(form.startAt) : "",
         endAt: form.endAt ? toIso(form.endAt) : "",
       };
@@ -179,7 +213,7 @@ export function BookingsTable() {
       close();
       await load();
     } catch (e) {
-      setActionError((e as Error).message || "Не удалось выполнить действие");
+      setActionError(getReadableErrorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -187,6 +221,11 @@ export function BookingsTable() {
 
   const formOpen = mode === "create" || mode === "edit" || mode === "view";
   const readOnly = mode === "view";
+  const endBeforeStart =
+    Boolean(form.startAt && form.endAt) &&
+    !Number.isNaN(new Date(form.startAt).getTime()) &&
+    !Number.isNaN(new Date(form.endAt).getTime()) &&
+    new Date(form.endAt) <= new Date(form.startAt);
 
   if (loading) {
     return (
@@ -320,7 +359,7 @@ export function BookingsTable() {
         </DialogTitle>
         <DialogContent>
           {actionError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
+            <Alert severity="warning" sx={{ mb: 2 }}>
               {actionError}
             </Alert>
           )}
@@ -328,24 +367,35 @@ export function BookingsTable() {
             <TextField
               label="Название"
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                setActionError(null);
+              }}
               disabled={readOnly}
+              required
               fullWidth
             />
             <TextField
               label="Организатор"
               value={form.organizer}
-              onChange={(e) => setForm({ ...form, organizer: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, organizer: e.target.value });
+                setActionError(null);
+              }}
               disabled={readOnly}
+              required
               fullWidth
             />
-            <FormControl fullWidth disabled={readOnly}>
+            <FormControl fullWidth disabled={readOnly} required>
               <InputLabel id="booking-room-label">Аудитория</InputLabel>
               <Select
                 labelId="booking-room-label"
                 label="Аудитория"
                 value={form.roomId}
-                onChange={(e) => setForm({ ...form, roomId: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, roomId: e.target.value });
+                  setActionError(null);
+                }}
               >
                 {rooms.map((room) => (
                   <MenuItem key={room.id} value={room.id}>
@@ -358,17 +408,28 @@ export function BookingsTable() {
               label="Начало"
               type="datetime-local"
               value={form.startAt}
-              onChange={(e) => setForm({ ...form, startAt: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, startAt: e.target.value });
+                setActionError(null);
+              }}
               disabled={readOnly}
-              slotProps={{ htmlInput: { min: undefined } }}
+              required
+              slotProps={{ inputLabel: { shrink: true } }}
               fullWidth
             />
             <TextField
               label="Окончание"
               type="datetime-local"
               value={form.endAt}
-              onChange={(e) => setForm({ ...form, endAt: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, endAt: e.target.value });
+                setActionError(null);
+              }}
               disabled={readOnly}
+              required
+              error={endBeforeStart}
+              helperText={endBeforeStart ? "Окончание должно быть позже начала." : " "}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: form.startAt || undefined } }}
               fullWidth
             />
             <FormControl fullWidth disabled={readOnly}>
@@ -402,7 +463,7 @@ export function BookingsTable() {
         <DialogTitle>Удалить бронирование?</DialogTitle>
         <DialogContent>
           {actionError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
+            <Alert severity="warning" sx={{ mb: 2 }}>
               {actionError}
             </Alert>
           )}

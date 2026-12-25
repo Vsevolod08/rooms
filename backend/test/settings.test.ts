@@ -70,6 +70,17 @@ describe('PUT /api/settings/:key', () => {
       select: { key: true, value: true },
     })
   })
+
+  it('отклоняет пустое значение настройки', async () => {
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/api/settings/app.title',
+      payload: { value: '' },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(prisma.setting.upsert).not.toHaveBeenCalled()
+  })
 })
 
 describe('/api/profile', () => {
@@ -89,5 +100,16 @@ describe('/api/profile', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual(payload)
     expect(prisma.setting.upsert).toHaveBeenCalledTimes(3)
+  })
+
+  it('отклоняет некорректный email в профиле', async () => {
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/api/profile',
+      payload: { name: 'Мария', email: 'not-an-email', avatarUrl: '' },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(prisma.setting.upsert).not.toHaveBeenCalled()
   })
 })
